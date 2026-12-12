@@ -1,0 +1,38 @@
+name: Deploy WB Analysis Studio
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.tag_name == 'web-v0.2'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Download and verify static release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download web-v0.2 --repo "$GITHUB_REPOSITORY" --pattern site.zip --pattern SHA256SUMS.txt
+          sha256sum --check SHA256SUMS.txt
+          unzip -q site.zip -d site
+          test -f site/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+      - uses: actions/deploy-pages@v4
+        id: deployment
